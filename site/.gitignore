@@ -24,6 +24,7 @@ dist-ssr
 *.sw?
 
 # Local environment and generated files
+.vercel/
 .env
 .env.*
 !.env.example
