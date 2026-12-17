@@ -20,6 +20,7 @@ export type Database = {
           id: number
           platform: string
           title: string
+          user_id: string
         }
         ComputedFields: never
         Insert: {
@@ -27,12 +28,14 @@ export type Database = {
           id?: never
           platform: string
           title: string
+          user_id: string
         }
         Update: {
           completed?: boolean
           id?: never
           platform?: string
           title?: string
+          user_id?: string
         }
         Relationships: []
       }

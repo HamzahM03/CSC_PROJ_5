@@ -7,6 +7,7 @@ import type { Request, Response, NextFunction } from "express";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const gameResponseFields = "id,title,platform,completed";
 
 // Match exact origins from the allow list. An empty list grants no CORS access.
 const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
@@ -26,6 +27,8 @@ app.use(
     allowedHeaders: ["Authorization", "Content-Type"],
   })
 );
+// Game handlers use the verified identity added by requireAuth.
+app.use("/games", requireAuth);
 app.use(express.json());
 
 app.get("/", (req, res) => {
@@ -44,7 +47,10 @@ app.get("/auth/me", requireAuth, (req, res) => {
 app.get("/games", async (req, res, next) => {
   const { platform } = req.query;
 
-  let query = supabase.from("games").select("*");
+  let query = supabase
+    .from("games")
+    .select(gameResponseFields)
+    .eq("user_id", req.authUser!.id);
 
   if (typeof platform === "string") {
     query = query.eq("platform", platform);
@@ -70,8 +76,9 @@ app.get("/games/:id", async (req, res, next) => {
 
   const { data, error } = await supabase
     .from("games")
-    .select("*")
+    .select(gameResponseFields)
     .eq("id", id)
+    .eq("user_id", req.authUser!.id)
     .maybeSingle();
 
   if (error) {
@@ -103,8 +110,9 @@ app.post("/games", async (req, res, next) => {
 
   const { data, error } = await supabase
     .from("games")
-    .insert({ title, platform, completed })
-    .select()
+    // Ownership comes from the verified request identity, not from the body.
+    .insert({ title, platform, completed, user_id: req.authUser!.id })
+    .select(gameResponseFields)
     .single();
 
   if (error) {
@@ -139,7 +147,8 @@ app.put("/games/:id", async (req, res, next) => {
     .from("games")
     .update({ title, platform, completed })
     .eq("id", id)
-    .select()
+    .eq("user_id", req.authUser!.id)
+    .select(gameResponseFields)
     .maybeSingle();
 
   if (error) {
@@ -167,7 +176,8 @@ app.delete("/games/:id", async (req, res, next) => {
     .from("games")
     .delete()
     .eq("id", id)
-    .select()
+    .eq("user_id", req.authUser!.id)
+    .select("id")
     .maybeSingle();
 
   if (error) {

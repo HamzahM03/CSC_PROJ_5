@@ -12,7 +12,7 @@ A REST API for managing a video game collection. It supports adding, viewing, up
 ## Local setup
 
 1. Install Node.js 22 or later. Open the project directory and run `npm ci`.
-2. Use a Supabase project with a `public.games` table. If you are starting with an empty project, use the [schema for the current API](#schema-for-the-current-api).
+2. Use the Project 5 Supabase project with the [ownership migration](#initialize-the-new-project-5-database) applied. The API and frontend Auth must use the same Supabase project.
 3. Use [`.env.example`](.env.example) as a template for `.env` in this directory. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to your project values. Keep the service-role key in the ignored backend `.env` file. Set `CORS_ORIGINS` to a comma-separated list of exact frontend origins. Use `http://localhost:5173` for local Vite development.
 
 4. Start the development server.
@@ -25,9 +25,7 @@ The API runs at `http://localhost:3000` by default. Set the optional `PORT` envi
 
 ## Database
 
-### Schema for the current API
-
-The current API uses the original Project 4 `public.games` schema.
+The Project 5 `public.games` table preserves the four game fields returned through the API.
 
 | Column | JSON type | Description |
 | --- | --- | --- |
@@ -35,17 +33,6 @@ The current API uses the original Project 4 `public.games` schema.
 | `title` | String | Game title. |
 | `platform` | String | Platform the game is played on. |
 | `completed` | Boolean | Whether the game has been completed. |
-
-Use this SQL when running the current API against a disposable database.
-
-```sql
-create table public.games (
-  id bigint generated always as identity primary key,
-  title text not null,
-  platform text not null,
-  completed boolean not null default false
-);
-```
 
 ### Initialize the new Project 5 database
 
@@ -79,9 +66,9 @@ create table public.games (
    select count(*) as game_count from public.games;
    ```
 
-   Verify the existing four columns still match the original schema above. The new `user_id` column should be a non-null UUID with a foreign key to `auth.users(id)` using `ON DELETE CASCADE`. The indexes should include `games_user_id_idx` on `user_id`. Expect `rls_enabled` to be true and both counts to be zero.
+   Verify that `id` is a generated-always `bigint` primary key, `title` and `platform` are non-null text, and `completed` is a non-null boolean with default `false`. The new `user_id` column should be a non-null UUID with a foreign key to `auth.users(id)` using `ON DELETE CASCADE`. The indexes should include `games_user_id_idx` on `user_id`. Expect `rls_enabled` to be true and both counts to be zero.
 
-Keep the API and frontend pointed at the original project until the generated types and CRUD code support ownership. If you later use Supabase CLI to push migrations, reconcile the migration history first. Running the SQL in the dashboard does not record the migration version.
+If you later use Supabase CLI to push migrations, reconcile the migration history first. Running the SQL in the dashboard does not record the migration version.
 
 ## TypeScript
 
@@ -90,6 +77,8 @@ from the Supabase schema. The Supabase client uses these types
 to provide type-safe database queries and operations.
 
 ## API endpoints
+
+All `/games` routes require `Authorization: Bearer <access_token>`. The API verifies the token and scopes database operations to that user. Rejected credentials return `401` and an Auth service failure returns `503`. Individual routes return `404` for both missing and inaccessible games.
 
 Send `Content-Type: application/json` with POST and PUT requests. Replace `:id` with a game ID. GET and DELETE requests need no body.
 
@@ -107,7 +96,7 @@ Send `Authorization: Bearer <access_token>` to retrieve the verified user's ID a
 
 ### GET /games
 
-Returns a list of games. Use `GET /games?platform=PC` to return only games whose stored platform is `PC`. If no games match, the response is an empty array.
+Returns the authenticated user’s games. Use `GET /games?platform=PC` to return only that user’s games whose stored platform is `PC`. If no games match, the response is an empty array.
 
 **Status codes** · `200 OK`, `500 Internal Server Error`
 
@@ -131,7 +120,7 @@ Example response
 
 ### POST /games
 
-Creates a game. The request requires `title` and `platform`. The API uses `false` when `completed` is omitted.
+Creates a game owned by the authenticated user. The request requires `title` and `platform`. The API uses `false` when `completed` is omitted.
 
 **Status codes** · `201 Created`, `400 Bad Request`, `500 Internal Server Error`
 
@@ -149,7 +138,7 @@ Example response
 
 ### PUT /games/:id
 
-Updates a game. The request requires all three fields.
+Updates the title, platform, and completion status of a game owned by the authenticated user. The request requires all three fields.
 
 **Status codes** · `200 OK`, `400 Bad Request`, `404 Not Found`, `500 Internal Server Error`
 
@@ -179,14 +168,15 @@ Example response
 
 ## curl examples
 
-Check the API, list games, filter by platform, and create a game.
+Use `ACCESS_TOKEN` from a signed-in Supabase session in your local shell. The health check is public.
 
 ```bash
 curl http://localhost:3000/
-curl http://localhost:3000/games
-curl 'http://localhost:3000/games?platform=PC'
+curl -H "Authorization: Bearer ${ACCESS_TOKEN}" http://localhost:3000/games
+curl -H "Authorization: Bearer ${ACCESS_TOKEN}" 'http://localhost:3000/games?platform=PC'
 
 curl -i -X POST http://localhost:3000/games \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H 'Content-Type: application/json' \
   -d '{"title":"Celeste","platform":"PC"}'
 ```
@@ -195,13 +185,15 @@ Enter the `id` returned by POST when `read` waits for input. The next commands r
 
 ```bash
 read -r GAME_ID
-curl "http://localhost:3000/games/${GAME_ID}"
+curl -H "Authorization: Bearer ${ACCESS_TOKEN}" "http://localhost:3000/games/${GAME_ID}"
 
 curl -i -X PUT "http://localhost:3000/games/${GAME_ID}" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}" \
   -H 'Content-Type: application/json' \
   -d '{"title":"Celeste","platform":"PC","completed":true}'
 
-curl -i -X DELETE "http://localhost:3000/games/${GAME_ID}"
+curl -i -X DELETE "http://localhost:3000/games/${GAME_ID}" \
+  -H "Authorization: Bearer ${ACCESS_TOKEN}"
 ```
 
 ## Validation and middleware
