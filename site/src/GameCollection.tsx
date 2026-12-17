@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { createGame, deleteGame, getGames, updateGame, type Game, type NewGame } from './gamesApi.ts'
+import { createGame, deleteGame, GameAuthenticationError, getGames, updateGame, type Game, type NewGame } from './gamesApi.ts'
 
 const emptyGame: NewGame = { title: '', platform: '', completed: false }
 
 type Collection =
   | { status: 'loading' }
-  | { status: 'error' }
+  | { status: 'error'; message: string }
   | { status: 'loaded'; games: Game[] }
 
-export default function GameCollection() {
+export default function GameCollection({ accessToken }: { accessToken: string }) {
   const [collection, setCollection] = useState<Collection>({ status: 'loading' })
   const [selectedPlatform, setSelectedPlatform] = useState('')
   const [platforms, setPlatforms] = useState<string[]>([])
@@ -27,7 +27,7 @@ export default function GameCollection() {
     const controller = new AbortController()
     collectionRequest.current = controller
 
-    getGames(controller.signal, selectedPlatform)
+    getGames(accessToken, controller.signal, selectedPlatform)
       .then((games) => {
         if (!controller.signal.aborted) {
           setCollection({ status: 'loaded', games })
@@ -36,14 +36,17 @@ export default function GameCollection() {
           }
         }
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setCollection({ status: 'error' })
+          const message = error instanceof GameAuthenticationError
+            ? error.message
+            : 'Could not load the game collection.'
+          setCollection({ status: 'error', message })
         }
       })
 
     return () => controller.abort()
-  }, [collectionVersion, selectedPlatform])
+  }, [accessToken, collectionVersion, selectedPlatform])
 
   // Unmounting on logout or account changes also cancels in-flight writes.
   useEffect(() => () => mutationRequest.current?.abort(), [])
@@ -93,9 +96,9 @@ export default function GameCollection() {
       const details = { title, platform, completed: game.completed }
 
       if (editingId === null) {
-        await createGame(details, controller.signal)
+        await createGame(details, accessToken, controller.signal)
       } else {
-        await updateGame(editingId, details, controller.signal)
+        await updateGame(editingId, details, accessToken, controller.signal)
       }
 
       if (controller.signal.aborted) return
@@ -104,11 +107,13 @@ export default function GameCollection() {
 
       resetForm()
       setCollectionVersion((version) => version + 1)
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return
 
       const action = editingId === null ? 'add' : 'update'
-      setFormError('Could not ' + action + ' the game. Your entries have been kept so you can try again.')
+      setFormError(error instanceof GameAuthenticationError
+        ? error.message
+        : 'Could not ' + action + ' the game. Your entries have been kept so you can try again.')
     } finally {
       mutationRequest.current = null
       if (!controller.signal.aborted) setPendingOperation(null)
@@ -124,15 +129,17 @@ export default function GameCollection() {
     setDeleteError('')
 
     try {
-      await deleteGame(record.id, controller.signal)
+      await deleteGame(record.id, accessToken, controller.signal)
       if (controller.signal.aborted) return
 
       if (editingId === record.id) resetForm()
       setCollectionVersion((version) => version + 1)
-    } catch {
+    } catch (error) {
       if (controller.signal.aborted) return
 
-      setDeleteError('Could not delete "' + record.title + '". Try again.')
+      setDeleteError(error instanceof GameAuthenticationError
+        ? error.message
+        : 'Could not delete "' + record.title + '". Try again.')
     } finally {
       mutationRequest.current = null
       if (!controller.signal.aborted) setPendingOperation(null)
@@ -201,7 +208,7 @@ export default function GameCollection() {
       </label>
 
       {collection.status === 'loading' && <p role="status">Loading games…</p>}
-      {collection.status === 'error' && <p role="alert">Could not load the game collection.</p>}
+      {collection.status === 'error' && <p role="alert">{collection.message}</p>}
       {collection.status === 'loaded' && (
         collection.games.length === 0 ? (
           <p role="status">

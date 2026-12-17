@@ -8,7 +8,7 @@ export default function App() {
       <p>Keep track of video games and which ones are finished in a shared collection.</p>
 
       <AuthPanel>
-        <GameCollection />
+        {(accessToken) => <GameCollection accessToken={accessToken} />}
       </AuthPanel>
     </main>
   )

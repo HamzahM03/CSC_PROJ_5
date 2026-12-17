@@ -7,7 +7,7 @@ type Account =
   | { status: 'error' }
   | { status: 'ready'; client: SupabaseClient; session: Session | null }
 
-export default function AuthPanel({ children }: { children: ReactNode }) {
+export default function AuthPanel({ children }: { children: (accessToken: string) => ReactNode }) {
   const [account, setAccount] = useState<Account>({ status: 'loading' })
   const [signingOut, setSigningOut] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
@@ -103,9 +103,9 @@ export default function AuthPanel({ children }: { children: ReactNode }) {
           </p>
         )}
       </section>
-      {/* Mount the collection only for a signed-in user and reset it when the user changes. */}
+      {/* The auth listener keeps this token current, including after Supabase refreshes it. */}
       {account.status === 'ready' && account.session && (
-        <Fragment key={account.session.user.id}>{children}</Fragment>
+        <Fragment key={account.session.user.id}>{children(account.session.access_token)}</Fragment>
       )}
     </>
   )
