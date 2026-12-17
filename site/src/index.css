@@ -143,11 +143,26 @@ form [role='alert'],
   font: inherit;
 }
 
-.auth-form {
+.auth-panel {
+  margin-top: 1.5rem;
   padding-bottom: 1.5rem;
   border-bottom: 1px solid #ccd2c8;
 }
 
-.auth-form h2 + p {
-  margin: 0 0 0.75rem;
+.auth-panel h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.auth-panel p {
+  margin: 0.75rem 0;
+  overflow-wrap: anywhere;
+}
+
+.auth-panel [role='alert'] {
+  color: #8a3028;
+}
+
+.auth-form {
+  margin-top: 0;
 }

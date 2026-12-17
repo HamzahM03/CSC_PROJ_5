@@ -1,11 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 
 const minimumPasswordLength = 6
-
-// Load Auth independently so missing configuration leaves the collection usable.
-const authClient = import('./supabase.ts')
-  .then(({ supabase }) => supabase)
-  .catch(() => null)
 
 type Feedback = { kind: 'error' | 'success'; message: string }
 
@@ -31,7 +27,7 @@ function authErrorMessage(code: string | undefined, signingUp: boolean, message:
   }
 }
 
-export default function AuthForm() {
+export default function AuthForm({ auth }: { auth: SupabaseClient['auth'] }) {
   const [signingUp, setSigningUp] = useState(false)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -59,19 +55,13 @@ export default function AuthForm() {
     setPending(true)
 
     try {
-      const supabase = await authClient
-      if (!supabase) {
-        setFeedback({ kind: 'error', message: 'Account access is unavailable. Check the site’s Supabase configuration.' })
-        return
-      }
-
       const credentials = { email: email.trim(), password }
       const { data, error } = signingUp
-        ? await supabase.auth.signUp({
+        ? await auth.signUp({
             ...credentials,
             options: { emailRedirectTo: window.location.origin + '/' },
           })
-        : await supabase.auth.signInWithPassword(credentials)
+        : await auth.signInWithPassword(credentials)
 
       if (error) {
         setFeedback({ kind: 'error', message: authErrorMessage(error.code, signingUp, error.message) })
@@ -80,10 +70,9 @@ export default function AuthForm() {
 
       setPassword('')
       // A successful signup can still require email confirmation before login.
-      const message = signingUp && !data.session
-        ? 'Check your email for a confirmation link before logging in.'
-        : 'You are logged in.'
-      setFeedback({ kind: 'success', message })
+      if (signingUp && !data.session) {
+        setFeedback({ kind: 'success', message: 'Check your email for a confirmation link before logging in.' })
+      }
     } catch {
       setFeedback({ kind: 'error', message: 'Authentication is temporarily unavailable. Please try again.' })
     } finally {
@@ -95,7 +84,6 @@ export default function AuthForm() {
   return (
     <form className="auth-form" onSubmit={handleSubmit} aria-labelledby="auth-heading">
       <h2 id="auth-heading">{signingUp ? 'Create an account' : 'Log in'}</h2>
-      <p>The game collection is shared.</p>
       <fieldset disabled={pending}>
         <label>
           Email

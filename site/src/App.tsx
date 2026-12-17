@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import AuthForm from './AuthForm.tsx'
+import AuthPanel from './AuthPanel.tsx'
 import { createGame, deleteGame, getGames, updateGame, type Game, type NewGame } from './gamesApi.ts'
 
 const emptyGame: NewGame = { title: '', platform: '', completed: false }
@@ -132,9 +132,9 @@ function App() {
   return (
     <main>
       <h1>Game Collection</h1>
-      <p>Keep track of the video games you own and which ones you’ve finished.</p>
+      <p>Keep track of video games and which ones are finished in a shared collection.</p>
 
-      <AuthForm />
+      <AuthPanel />
 
       <form onSubmit={handleSubmit} noValidate>
         <h2>{editingId === null ? 'Add a game' : 'Edit game'}</h2>
