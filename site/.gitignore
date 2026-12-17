@@ -25,10 +25,7 @@ dist-ssr
 
 # Local environment and generated files
 .vercel/
-.env
-.env.*
+.env*
 !.env.example
 coverage/
 *.tsbuildinfo
-.vercel
-.env*
