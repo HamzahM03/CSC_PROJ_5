@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import AuthForm from './AuthForm.tsx'
 
@@ -7,7 +7,7 @@ type Account =
   | { status: 'error' }
   | { status: 'ready'; client: SupabaseClient; session: Session | null }
 
-export default function AuthPanel() {
+export default function AuthPanel({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account>({ status: 'loading' })
   const [signingOut, setSigningOut] = useState(false)
   const [signOutFailed, setSignOutFailed] = useState(false)
@@ -72,35 +72,41 @@ export default function AuthPanel() {
   }
 
   return (
-    <section className="auth-panel" aria-label="Account">
-      {account.status === 'loading' && <p role="status">Checking your session…</p>}
-      {account.status === 'error' && (
-        <p role="alert">Could not restore your session. Reload the page to try again.</p>
+    <>
+      <section className="auth-panel" aria-label="Account">
+        {account.status === 'loading' && <p role="status">Checking your session…</p>}
+        {account.status === 'error' && (
+          <p role="alert">Could not restore your session. Reload the page to try again.</p>
+        )}
+        {account.status === 'ready' && (
+          account.session ? (
+            <>
+              <h2>Account</h2>
+              <p role="status">
+                {account.session.user.email ? 'Signed in as ' + account.session.user.email : 'Signed in'}
+              </p>
+              <button type="button" disabled={signingOut} onClick={handleSignOut}>
+                {signingOut ? 'Logging out…' : 'Log out'}
+              </button>
+            </>
+          ) : signingOut ? (
+            <p role="status">Logging out…</p>
+          ) : (
+            <AuthForm auth={account.client.auth} />
+          )
+        )}
+        {account.status === 'ready' && signOutFailed && (
+          <p role="alert">
+            {account.session
+              ? 'Could not log out. Please try again.'
+              : 'Signed out in this browser. Supabase could not finish logging out on the server.'}
+          </p>
+        )}
+      </section>
+      {/* Mount the collection only for a signed-in user and reset it when the user changes. */}
+      {account.status === 'ready' && account.session && (
+        <Fragment key={account.session.user.id}>{children}</Fragment>
       )}
-      {account.status === 'ready' && (
-        account.session ? (
-          <>
-            <h2>Account</h2>
-            <p role="status">
-              {account.session.user.email ? 'Signed in as ' + account.session.user.email : 'Signed in'}
-            </p>
-            <button type="button" disabled={signingOut} onClick={handleSignOut}>
-              {signingOut ? 'Logging out…' : 'Log out'}
-            </button>
-          </>
-        ) : signingOut ? (
-          <p role="status">Logging out…</p>
-        ) : (
-          <AuthForm auth={account.client.auth} />
-        )
-      )}
-      {account.status === 'ready' && signOutFailed && (
-        <p role="alert">
-          {account.session
-            ? 'Could not log out. Please try again.'
-            : 'Signed out in this browser. Supabase could not finish logging out on the server.'}
-        </p>
-      )}
-    </section>
+    </>
   )
 }

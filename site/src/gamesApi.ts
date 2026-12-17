@@ -30,11 +30,12 @@ export async function getGames(signal: AbortSignal, platform?: string): Promise<
   return response.json()
 }
 
-async function saveGame(url: string, method: 'POST' | 'PUT', game: NewGame): Promise<void> {
+async function saveGame(url: string, method: 'POST' | 'PUT', game: NewGame, signal: AbortSignal): Promise<void> {
   const response = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(game),
+    signal,
   })
 
   if (!response.ok) {
@@ -42,16 +43,16 @@ async function saveGame(url: string, method: 'POST' | 'PUT', game: NewGame): Pro
   }
 }
 
-export async function createGame(game: NewGame): Promise<void> {
-  await saveGame(gamesUrl(), 'POST', game)
+export async function createGame(game: NewGame, signal: AbortSignal): Promise<void> {
+  await saveGame(gamesUrl(), 'POST', game, signal)
 }
 
-export async function updateGame(id: number, game: NewGame): Promise<void> {
-  await saveGame(gamesUrl() + '/' + id, 'PUT', game)
+export async function updateGame(id: number, game: NewGame, signal: AbortSignal): Promise<void> {
+  await saveGame(gamesUrl() + '/' + id, 'PUT', game, signal)
 }
 
-export async function deleteGame(id: number): Promise<void> {
-  const response = await fetch(gamesUrl() + '/' + id, { method: 'DELETE' })
+export async function deleteGame(id: number, signal: AbortSignal): Promise<void> {
+  const response = await fetch(gamesUrl() + '/' + id, { method: 'DELETE', signal })
   if (!response.ok) {
     throw new Error('Game deletion failed with status ' + response.status)
   }
