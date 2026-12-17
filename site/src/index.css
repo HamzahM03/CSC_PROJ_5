@@ -32,3 +32,21 @@ p {
   font-size: 1.125rem;
   line-height: 1.6;
 }
+
+table {
+  width: 100%;
+  margin-top: 1.5rem;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.65rem 0.5rem;
+  border-bottom: 1px solid #ccd2c8;
+  overflow-wrap: anywhere;
+}
+
+thead {
+  color: #48534b;
+}
