@@ -12,7 +12,7 @@ A REST API for managing a video game collection. It supports adding, viewing, up
 ## Local setup
 
 1. Install Node.js 22 or later. Open the project directory and run `npm ci`.
-2. Use a Supabase project with a `public.games` table. If you are starting with an empty project, use the SQL in the [database section](#database).
+2. Use a Supabase project with a `public.games` table. If you are starting with an empty project, use the [schema for the current API](#schema-for-the-current-api).
 3. Use [`.env.example`](.env.example) as a template for `.env` in this directory. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to your project values. Keep the service-role key in the ignored backend `.env` file. Set `CORS_ORIGINS` to a comma-separated list of exact frontend origins. Use `http://localhost:5173` for local Vite development.
 
 4. Start the development server.
@@ -25,7 +25,9 @@ The API runs at `http://localhost:3000` by default. Set the optional `PORT` envi
 
 ## Database
 
-The API uses the `public.games` table.
+### Schema for the current API
+
+The current API uses the original Project 4 `public.games` schema.
 
 | Column | JSON type | Description |
 | --- | --- | --- |
@@ -34,7 +36,7 @@ The API uses the `public.games` table.
 | `platform` | String | Platform the game is played on. |
 | `completed` | Boolean | Whether the game has been completed. |
 
-For a new Supabase project, this SQL creates a compatible table.
+Use this SQL when running the current API against a disposable database.
 
 ```sql
 create table public.games (
@@ -44,6 +46,42 @@ create table public.games (
   completed boolean not null default false
 );
 ```
+
+### Initialize the new Project 5 database
+
+1. Open **SQL Editor** in the new Project 5 Supabase project. Check the project reference before running SQL.
+2. Run `select to_regclass('public.games');` and verify it returns `NULL`.
+3. Paste the entire [ownership migration](supabase/migrations/20261217210838_create_games_with_ownership.sql) into a single SQL Editor query and run it once.
+4. Run the following checks in the same project.
+
+   ```sql
+   select column_name, data_type, is_nullable, column_default, identity_generation
+   from information_schema.columns
+   where table_schema = 'public' and table_name = 'games'
+   order by ordinal_position;
+
+   select pg_get_constraintdef(oid) as definition
+   from pg_constraint
+   where conrelid = 'public.games'::regclass;
+
+   select indexdef
+   from pg_indexes
+   where schemaname = 'public' and tablename = 'games';
+
+   select relrowsecurity as rls_enabled
+   from pg_class
+   where oid = 'public.games'::regclass;
+
+   select count(*) as policy_count
+   from pg_policies
+   where schemaname = 'public' and tablename = 'games';
+
+   select count(*) as game_count from public.games;
+   ```
+
+   Verify the existing four columns still match the original schema above. The new `user_id` column should be a non-null UUID with a foreign key to `auth.users(id)` using `ON DELETE CASCADE`. The indexes should include `games_user_id_idx` on `user_id`. Expect `rls_enabled` to be true and both counts to be zero.
+
+Keep the API and frontend pointed at the original project until the generated types and CRUD code support ownership. If you later use Supabase CLI to push migrations, reconcile the migration history first. Running the SQL in the dashboard does not record the migration version.
 
 ## TypeScript
 
