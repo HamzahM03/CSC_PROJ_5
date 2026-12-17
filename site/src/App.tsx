@@ -10,6 +10,9 @@ type Collection =
 
 function App() {
   const [collection, setCollection] = useState<Collection>({ status: 'loading' })
+  const [selectedPlatform, setSelectedPlatform] = useState('')
+  const [platforms, setPlatforms] = useState<string[]>([])
+  const collectionRequest = useRef<AbortController | null>(null)
 
   const [game, setGame] = useState(emptyGame)
   const [formError, setFormError] = useState('')
@@ -22,11 +25,15 @@ function App() {
 
   useEffect(() => {
     const controller = new AbortController()
+    collectionRequest.current = controller
 
-    getGames(controller.signal)
+    getGames(controller.signal, selectedPlatform)
       .then((games) => {
         if (!controller.signal.aborted) {
           setCollection({ status: 'loaded', games })
+          if (!selectedPlatform) {
+            setPlatforms([...new Set(games.map((game) => game.platform))])
+          }
         }
       })
       .catch(() => {
@@ -36,7 +43,15 @@ function App() {
       })
 
     return () => controller.abort()
-  }, [collectionVersion])
+  }, [collectionVersion, selectedPlatform])
+
+  function changePlatform(platform: string) {
+    if (platform === selectedPlatform) return
+
+    collectionRequest.current?.abort()
+    setSelectedPlatform(platform)
+    setCollection({ status: 'loading' })
+  }
 
   function resetForm() {
     setEditingId(null)
@@ -78,6 +93,8 @@ function App() {
       } else {
         await updateGame(editingId, details)
       }
+
+      setPlatforms((known) => [...new Set([...known, platform])])
 
       resetForm()
       setCollectionVersion((version) => version + 1)
@@ -163,11 +180,23 @@ function App() {
 
       {deleteError && <p className="delete-error" role="alert">{deleteError}</p>}
 
+      <label className="platform-filter">
+        Filter by platform
+        <select value={selectedPlatform} onChange={(event) => changePlatform(event.target.value)}>
+          <option value="">All platforms</option>
+          {[...platforms].sort((a, b) => a.localeCompare(b)).map((platform) => (
+            <option key={platform} value={platform}>{platform}</option>
+          ))}
+        </select>
+      </label>
+
       {collection.status === 'loading' && <p role="status">Loading games…</p>}
       {collection.status === 'error' && <p role="alert">Could not load the game collection.</p>}
       {collection.status === 'loaded' && (
         collection.games.length === 0 ? (
-          <p role="status">Your game collection is empty.</p>
+          <p role="status">
+            {selectedPlatform ? 'No games match this platform.' : 'Your game collection is empty.'}
+          </p>
         ) : (
           <table aria-label="Games">
             <thead>

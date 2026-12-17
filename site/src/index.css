@@ -126,3 +126,19 @@ form [role='alert'],
 .delete-button {
   color: #8a3028;
 }
+
+.platform-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+
+.platform-filter select {
+  max-width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #8f9c90;
+  border-radius: 0.25rem;
+  font: inherit;
+}

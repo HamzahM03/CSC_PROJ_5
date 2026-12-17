@@ -17,8 +17,11 @@ function gamesUrl() {
   return `${apiUrl}/games`
 }
 
-export async function getGames(signal: AbortSignal): Promise<Game[]> {
-  const response = await fetch(gamesUrl(), { signal })
+export async function getGames(signal: AbortSignal, platform?: string): Promise<Game[]> {
+  const url = new URL(gamesUrl(), window.location.href)
+  if (platform) url.searchParams.set('platform', platform)
+
+  const response = await fetch(url, { signal })
 
   if (!response.ok) {
     throw new Error(`Games request failed with status ${response.status}`)
