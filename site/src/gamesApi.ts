@@ -27,14 +27,29 @@ export async function getGames(signal: AbortSignal): Promise<Game[]> {
   return response.json()
 }
 
-export async function createGame(game: NewGame): Promise<void> {
-  const response = await fetch(gamesUrl(), {
-    method: 'POST',
+async function saveGame(url: string, method: 'POST' | 'PUT', game: NewGame): Promise<void> {
+  const response = await fetch(url, {
+    method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(game),
   })
 
   if (!response.ok) {
-    throw new Error(`Game creation failed with status ${response.status}`)
+    throw new Error('Game save failed with status ' + response.status)
+  }
+}
+
+export async function createGame(game: NewGame): Promise<void> {
+  await saveGame(gamesUrl(), 'POST', game)
+}
+
+export async function updateGame(id: number, game: NewGame): Promise<void> {
+  await saveGame(gamesUrl() + '/' + id, 'PUT', game)
+}
+
+export async function deleteGame(id: number): Promise<void> {
+  const response = await fetch(gamesUrl() + '/' + id, { method: 'DELETE' })
+  if (!response.ok) {
+    throw new Error('Game deletion failed with status ' + response.status)
   }
 }

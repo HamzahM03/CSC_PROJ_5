@@ -76,7 +76,7 @@ form label {
 }
 
 form input,
-form button {
+button {
   font: inherit;
 }
 
@@ -93,8 +93,7 @@ form input:not([type='checkbox']) {
   gap: 0.5rem;
 }
 
-form button {
-  justify-self: start;
+button {
   padding: 0.5rem 0.85rem;
   border: 0;
   border-radius: 0.25rem;
@@ -102,10 +101,28 @@ form button {
   color: #fff;
 }
 
-form button:disabled {
+button:disabled {
   opacity: 0.65;
 }
 
-form [role='alert'] {
+form [role='alert'],
+.delete-error {
+  color: #8a3028;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.secondary-button {
+  padding: 0.35rem 0.65rem;
+  border: 1px solid #8f9c90;
+  background-color: transparent;
+  color: #344b3a;
+}
+
+.delete-button {
   color: #8a3028;
 }
