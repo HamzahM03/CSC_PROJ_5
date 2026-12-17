@@ -142,3 +142,12 @@ form [role='alert'],
   border-radius: 0.25rem;
   font: inherit;
 }
+
+.auth-form {
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #ccd2c8;
+}
+
+.auth-form h2 + p {
+  margin: 0 0 0.75rem;
+}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import AuthForm from './AuthForm.tsx'
 import { createGame, deleteGame, getGames, updateGame, type Game, type NewGame } from './gamesApi.ts'
 
 const emptyGame: NewGame = { title: '', platform: '', completed: false }
@@ -132,6 +133,8 @@ function App() {
     <main>
       <h1>Game Collection</h1>
       <p>Keep track of the video games you own and which ones you’ve finished.</p>
+
+      <AuthForm />
 
       <form onSubmit={handleSubmit} noValidate>
         <h2>{editingId === null ? 'Add a game' : 'Edit game'}</h2>
