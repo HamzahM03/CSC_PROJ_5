@@ -13,3 +13,12 @@ export const supabase = createClient<Database>(
   supabaseUrl,
   supabaseKey
 );
+
+// Keep Auth SDK session cleanup isolated from the shared database client.
+export const createAuthClient = () => createClient<Database>(supabaseUrl, supabaseKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+    detectSessionInUrl: false,
+  },
+});

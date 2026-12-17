@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import "dotenv/config";
+import { requireAuth } from "./requireAuth.js";
 import { supabase } from "./supabase.js";
 import type { Request, Response, NextFunction } from "express";
 
@@ -14,7 +15,7 @@ const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
   .filter(Boolean);
 
 app.use((req, res, next) => {
-  console.log(`${req.method} ${req.originalUrl}`);
+  console.log(`${req.method} ${req.path}`);
   next();
 });
 
@@ -29,6 +30,15 @@ app.use(express.json());
 
 app.get("/", (req, res) => {
   res.json({ message: "Game Collection API is running!" });
+});
+
+app.get("/auth/me", requireAuth, (req, res) => {
+  if (!req.authUser) {
+    res.set("WWW-Authenticate", "Bearer").status(401).json({ error: "Authentication required" });
+    return;
+  }
+
+  res.json(req.authUser);
 });
 
 app.get("/games", async (req, res, next) => {

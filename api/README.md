@@ -63,6 +63,10 @@ Checks whether the API is running. Returns `200 OK`.
 { "message": "Game Collection API is running!" }
 ```
 
+### GET /auth/me
+
+Send `Authorization: Bearer <access_token>` to retrieve the verified user's ID and email. The endpoint returns `401 Unauthorized` for missing or invalid credentials and `503 Service Unavailable` when authentication cannot be verified due to a service failure.
+
 ### GET /games
 
 Returns a list of games. Use `GET /games?platform=PC` to return only games whose stored platform is `PC`. If no games match, the response is an empty array.
@@ -166,7 +170,7 @@ curl -i -X DELETE "http://localhost:3000/games/${GAME_ID}"
 
 The ID routes require a positive safe integer. Game bodies require a title and platform with at least one non-whitespace character. When `completed` is supplied, it must be a JSON boolean, and PUT always requires it. The routes return JSON errors for invalid input and missing records.
 
-The request logger prints the HTTP method and URL before `express.json()` parses the body. Each CRUD handler passes Supabase errors to the centralized middleware with `next(error)`. The error handler runs after the routes, logs the error message, and sends a JSON response.
+The request logger prints the HTTP method and path before `express.json()` parses the body. Each CRUD handler passes Supabase errors to the centralized middleware with `next(error)`. The error handler runs after the routes, logs the error message, and sends a JSON response.
 
 | Status | Example response |
 | --- | --- |
