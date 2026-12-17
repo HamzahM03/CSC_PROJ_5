@@ -1,3 +1,4 @@
+import cors from "cors";
 import express from "express";
 import "dotenv/config";
 import { supabase } from "./supabase.js";
@@ -6,11 +7,24 @@ import type { Request, Response, NextFunction } from "express";
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Match exact origins from the allow list. An empty list grants no CORS access.
+const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 app.use((req, res, next) => {
   console.log(`${req.method} ${req.originalUrl}`);
   next();
 });
 
+app.use(
+  cors({
+    origin: allowedOrigins,
+    methods: ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Authorization", "Content-Type"],
+  })
+);
 app.use(express.json());
 
 app.get("/", (req, res) => {

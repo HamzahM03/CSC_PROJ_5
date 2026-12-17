@@ -26,5 +26,6 @@ dist-ssr
 # Local environment and generated files
 .env
 .env.*
+!.env.example
 coverage/
 *.tsbuildinfo

@@ -13,14 +13,7 @@ A REST API for managing a video game collection. It supports adding, viewing, up
 
 1. Install Node.js 22 or later. Open the project directory and run `npm ci`.
 2. Use a Supabase project with a `public.games` table. If you are starting with an empty project, use the SQL in the [database section](#database).
-3. Create a `.env` file in the project root and replace the placeholders with your project's values.
-
-   ```dotenv
-   SUPABASE_URL=https://your-project-ref.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   ```
-
-   Both variables are required. Keep the service-role key on the server and out of source control. The `.env` file is ignored by Git.
+3. Use [`.env.example`](.env.example) as a template for `.env` in this directory. Set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to your project values. Keep the service-role key in the ignored backend `.env` file. Set `CORS_ORIGINS` to a comma-separated list of exact frontend origins. Use `http://localhost:5173` for local Vite development.
 
 4. Start the development server.
 
