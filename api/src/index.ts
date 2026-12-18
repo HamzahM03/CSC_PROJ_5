@@ -8,6 +8,11 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const gameResponseFields = "id,title,platform,completed";
 
+function parseGameId(value: string): number | null {
+  const id = Number(value);
+  return /^\d+$/.test(value) && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 // Match exact origins from the allow list. An empty list grants no CORS access.
 const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
   .split(",")
@@ -66,9 +71,9 @@ app.get("/games", async (req, res, next) => {
 });
 
 app.get("/games/:id", async (req, res, next) => {
-  const id = Number(req.params.id);
+  const id = parseGameId(req.params.id);
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  if (id === null) {
     res.status(400).json({ error: "Invalid game ID" });
     return;
   }
@@ -110,7 +115,12 @@ app.post("/games", async (req, res, next) => {
   const { data, error } = await req.userDatabase!
     .from("games")
     // Ownership comes from the verified request identity, not from the body.
-    .insert({ title, platform, completed, user_id: req.authUser!.id })
+    .insert({
+      title: title.trim(),
+      platform: platform.trim(),
+      completed,
+      user_id: req.authUser!.id,
+    })
     .select(gameResponseFields)
     .single();
 
@@ -123,10 +133,10 @@ app.post("/games", async (req, res, next) => {
 });
 
 app.put("/games/:id", async (req, res, next) => {
-  const id = Number(req.params.id);
+  const id = parseGameId(req.params.id);
   const { title, platform, completed } = req.body ?? {};
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  if (id === null) {
     res.status(400).json({ error: "Invalid game ID" });
     return;
   }
@@ -144,7 +154,7 @@ app.put("/games/:id", async (req, res, next) => {
 
   const { data, error } = await req.userDatabase!
     .from("games")
-    .update({ title, platform, completed })
+    .update({ title: title.trim(), platform: platform.trim(), completed })
     .eq("id", id)
     .eq("user_id", req.authUser!.id)
     .select(gameResponseFields)
@@ -164,9 +174,9 @@ app.put("/games/:id", async (req, res, next) => {
 });
 
 app.delete("/games/:id", async (req, res, next) => {
-  const id = Number(req.params.id);
+  const id = parseGameId(req.params.id);
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  if (id === null) {
     res.status(400).json({ error: "Invalid game ID" });
     return;
   }
@@ -204,13 +214,23 @@ app.use(
       return;
     }
 
-    console.error(err.message);
-
     if (err.status === 400) {
       res.status(400).json({ error: "Invalid request body" });
       return;
     }
 
+    if (err.status === 413) {
+      res.status(413).json({ error: "Request body is too large" });
+      return;
+    }
+
+    if (err.status === 415) {
+      res.status(415).json({ error: "Unsupported request body encoding" });
+      return;
+    }
+
+    // Parser and database errors can include request values.
+    console.error("Unexpected API error");
     res.status(500).json({ error: "Internal server error" });
   }
 );

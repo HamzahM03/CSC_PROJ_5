@@ -9,6 +9,18 @@ export type NewGame = Omit<Game, 'id'>
 
 export class GameAuthenticationError extends Error {}
 
+function isGame(value: unknown): value is Game {
+  if (typeof value !== 'object' || value === null) return false
+
+  const game = value as Record<string, unknown>
+  return typeof game.id === 'number' &&
+    Number.isSafeInteger(game.id) &&
+    game.id > 0 &&
+    typeof game.title === 'string' &&
+    typeof game.platform === 'string' &&
+    typeof game.completed === 'boolean'
+}
+
 function gamesUrl() {
   const apiUrl = import.meta.env.VITE_API_URL?.trim().replace(/\/+$/, '')
 
@@ -46,7 +58,12 @@ export async function getGames(accessToken: string, signal: AbortSignal, platfor
   if (platform) url.searchParams.set('platform', platform)
 
   const response = await requestGames(url, accessToken, { signal })
-  return response.json()
+  const games: unknown = await response.json()
+  if (!Array.isArray(games) || !games.every(isGame)) {
+    throw new Error('Invalid game collection response')
+  }
+
+  return games
 }
 
 async function saveGame(
