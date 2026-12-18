@@ -1,0 +1,347 @@
+# Project 5 Track A ownership checks
+#
+# Run the named requests in order with VS Code REST Client. Send each request
+# separately so later requests can use the returned user IDs and game IDs.
+#
+# Setup
+# 1. Confirm the ownership and RLS migrations are applied in the Project 5
+#    Supabase SQL Editor. Use the catalog and grant checks in api/README.md.
+# 2. Start the local API with npm start from api/. Its Supabase configuration
+#    must point to Project 5. Use two new, confirmed test Auth accounts, A and B.
+# 3. Set the CSC_TEST_* variables in the HTTP client's launch environment.
+#    API_URL is the local API base URL and SUPABASE_URL is the Project 5 base URL.
+#    Use base URLs without trailing slashes. Use only the publishable key here.
+#    A_TOKEN and B_TOKEN are each test user's current Supabase access token.
+#    Sign in with each account and obtain its token from a local game request.
+#    RUN_ID is a unique short label using letters, digits, or hyphens.
+#    ALLOWED_ORIGIN must match one of CORS_ORIGINS. UNAPPROVED_ORIGIN must
+#    differ from every entry there. INVALID_TOKEN can be a made-up token
+#    such as invalid.fixture.token.
+# 4. Stop on an unexpected result. Use only this run's accounts and game IDs.
+#    Keep tokens and captured headers out of source control and test reports.
+#
+# Cleanup
+# Run the cleanup requests as the fixture owners. For a partial run, delete
+# only these two temporary accounts in Project 5 Authentication > Users.
+# Account deletion also removes their games. Confirm the fixture rows are
+# gone and clear the test tokens from the HTTP client's environment.
+
+@apiUrl = {{$processEnv CSC_TEST_API_URL}}
+@supabaseUrl = {{$processEnv CSC_TEST_SUPABASE_URL}}
+@publishableKey = {{$processEnv CSC_TEST_PUBLISHABLE_KEY}}
+@aToken = {{$processEnv CSC_TEST_A_TOKEN}}
+@bToken = {{$processEnv CSC_TEST_B_TOKEN}}
+@invalidToken = {{$processEnv CSC_TEST_INVALID_TOKEN}}
+@runId = {{$processEnv CSC_TEST_RUN_ID}}
+@allowedOrigin = {{$processEnv CSC_TEST_ALLOWED_ORIGIN}}
+@unapprovedOrigin = {{$processEnv CSC_TEST_UNAPPROVED_ORIGIN}}
+@aUserId = {{whoAmIA.response.body.$.id}}
+@bUserId = {{whoAmIB.response.body.$.id}}
+@aGameId = {{createA.response.body.$.id}}
+@bGameId = {{createB.response.body.$.id}}
+
+### Public health check
+# @name health
+# Expect 200 and the health message without a token.
+GET {{apiUrl}}/
+
+### 1. Missing access token
+# @name missingToken
+# Expect 401 and a Bearer authentication challenge.
+GET {{apiUrl}}/games
+
+### 2. Invalid access token
+# @name invalidAccessToken
+# Expect 401 with invalid_token in the authentication challenge.
+GET {{apiUrl}}/games
+Authorization: Bearer {{invalidToken}}
+
+### 3. Verified identity for A
+# @name whoAmIA
+# Expect 200 with A's ID and email. The response supplies aUserId.
+GET {{apiUrl}}/auth/me
+Authorization: Bearer {{aToken}}
+
+### 3. Verified identity for B
+# @name whoAmIB
+# Expect 200 with B's ID and email. Confirm both IDs are different.
+GET {{apiUrl}}/auth/me
+Authorization: Bearer {{bToken}}
+
+### 9. Create A's fixture while supplying B's user_id
+# @name createA
+# Expect 201. The response supplies aGameId. The direct owner check below
+# must show A as the stored owner.
+POST {{apiUrl}}/games
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+
+{"title":"Slice18 A {{runId}}","platform":"Slice18-{{runId}}","completed":false,"user_id":"{{bUserId}}"}
+
+### 3. Create B's fixture
+# @name createB
+# Expect 201. The response supplies bGameId.
+POST {{apiUrl}}/games
+Authorization: Bearer {{bToken}}
+Content-Type: application/json
+
+{"title":"Slice18 B {{runId}}","platform":"Slice18-{{runId}}","completed":true}
+
+### 4. A lists only A's collection
+# @name listA
+# Expect 200 with exactly aGameId.
+GET {{apiUrl}}/games
+Authorization: Bearer {{aToken}}
+
+### 5. B lists only B's collection
+# @name listB
+# Expect 200 with exactly bGameId.
+GET {{apiUrl}}/games
+Authorization: Bearer {{bToken}}
+
+### 3. A retrieves A's game
+# @name getOwnA
+# Expect 200 with the A fixture.
+GET {{apiUrl}}/games/{{aGameId}}
+Authorization: Bearer {{aToken}}
+
+### 3. Save B's database baseline as the owner
+# @name baselineB
+# Expect 200 with one row owned by bUserId. Keep all five fields for comparison.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{bToken}}
+
+### 6. A retrieves B's game through Express
+# @name crossGet
+# Expect 404 with "Game not found".
+GET {{apiUrl}}/games/{{bGameId}}
+Authorization: Bearer {{aToken}}
+
+### 7. A updates B's game through Express
+# @name crossUpdate
+# Expect 404 with "Game not found". B's subsequent owner read must match baselineB.
+PUT {{apiUrl}}/games/{{bGameId}}
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+
+{"title":"Rejected Express edit {{runId}}","platform":"Slice18-{{runId}}","completed":false}
+
+### Verify B's row after the rejected update
+# @name afterExpressUpdate
+# Expect 200 and exact equality with baselineB, including the title and owner.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{bToken}}
+
+### 8. A deletes B's game through Express
+# @name crossDelete
+# Expect 404 with "Game not found". B must still be able to read the game.
+DELETE {{apiUrl}}/games/{{bGameId}}
+Authorization: Bearer {{aToken}}
+
+### Verify B's row after the rejected deletion
+# @name afterExpressDelete
+# Expect 200 and exact equality with baselineB, including the original ID.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{bToken}}
+
+### 9. Verify the stored owner of A's creation
+# @name ownerAfterCreate
+# Expect 200 with one row for aGameId and user_id equal to aUserId.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{aGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+
+### 10. A submits B's user_id while updating A's game
+# @name reassignExpress
+# Expect 200 and the new title and completion status. The owner must stay A.
+PUT {{apiUrl}}/games/{{aGameId}}
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+
+{"title":"Slice18 A edited {{runId}}","platform":"Slice18-{{runId}}","completed":true,"user_id":"{{bUserId}}"}
+
+### Verify the stored owner after A's update
+# @name ownerAfterUpdate
+# Expect 200 with one row. Record the new title, completion status, and A's owner ID.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{aGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+
+### 11. Anonymous Data API read
+# @name anonymousRead
+# Expect 401 or 403 with PostgreSQL code 42501 and no game data.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+
+### 11. Anonymous Data API insert
+# @name anonymousInsert
+# Expect 401 or 403 with code 42501. The test collection must stay unchanged.
+POST {{supabaseUrl}}/rest/v1/games
+apikey: {{publishableKey}}
+Content-Type: application/json
+Prefer: return=representation
+
+{"title":"Rejected anonymous insert {{runId}}","platform":"Slice18-{{runId}}","user_id":"{{aUserId}}"}
+
+### 11. Anonymous Data API update
+# @name anonymousUpdate
+# Expect 401 or 403 with code 42501. The post-denial owner read must match baselineB.
+PATCH {{supabaseUrl}}/rest/v1/games?id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Content-Type: application/json
+Prefer: return=representation
+
+{"title":"Rejected anonymous edit {{runId}}"}
+
+### 11. Anonymous Data API deletion
+# @name anonymousDelete
+# Expect 401 or 403 with code 42501. The post-denial owner read must match baselineB.
+DELETE {{supabaseUrl}}/rest/v1/games?id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Prefer: return=representation
+
+### 12. A reads B's game directly
+# @name directCrossRead
+# Expect 200 with []. The row exists but RLS filters it out for A.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+
+### 12. A updates B's game directly
+# @name directCrossUpdate
+# Expect 200 with []. Prefer return=representation shows the affected rows.
+PATCH {{supabaseUrl}}/rest/v1/games?id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+Prefer: return=representation
+
+{"title":"Rejected direct edit {{runId}}","completed":false}
+
+### Verify B's row after the direct update
+# @name afterDirectUpdate
+# Expect 200 and exact equality with baselineB.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{bToken}}
+
+### 12. A deletes B's game directly
+# @name directCrossDelete
+# Expect 200 with []. A receives no row; B's follow-up read confirms it still exists.
+DELETE {{supabaseUrl}}/rest/v1/games?id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+Prefer: return=representation
+
+### Verify B's row after anonymous and cross-user attempts
+# @name afterDirectDelete
+# Expect 200 and exact equality with baselineB. A 2xx alone proves nothing.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{bGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{bToken}}
+
+### 12. A tries to create a game directly for B
+# @name directForgedCreate
+# Expect 403 with code 42501. The next filtered list must show no extra row.
+POST {{supabaseUrl}}/rest/v1/games
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+Prefer: return=representation
+
+{"title":"Rejected owner on insert {{runId}}","platform":"Slice18-{{runId}}","user_id":"{{bUserId}}"}
+
+### 10. A tries to reassign A's game directly
+# @name directReassign
+# Expect 403 with code 42501. The next owner read must equal ownerAfterUpdate.
+PATCH {{supabaseUrl}}/rest/v1/games?id=eq.{{aGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+Content-Type: application/json
+Prefer: return=representation
+
+{"user_id":"{{bUserId}}"}
+
+### Verify A's row after the direct reassignment
+# @name afterDirectReassign
+# Expect 200 and exact equality with ownerAfterUpdate.
+GET {{supabaseUrl}}/rest/v1/games?select=id,title,platform,completed,user_id&id=eq.{{aGameId}}
+apikey: {{publishableKey}}
+Authorization: Bearer {{aToken}}
+
+### 13. A filters the shared test platform
+# @name filteredA
+# Expect 200 with exactly aGameId.
+GET {{apiUrl}}/games?platform=Slice18-{{runId}}
+Authorization: Bearer {{aToken}}
+
+### 13. B filters the same platform
+# @name filteredB
+# Expect 200 with exactly bGameId. No rejected insert should have created a row.
+GET {{apiUrl}}/games?platform=Slice18-{{runId}}
+Authorization: Bearer {{bToken}}
+
+### 13. A filters an unmatched platform
+# @name filteredEmpty
+# Expect 200 with [].
+GET {{apiUrl}}/games?platform=Slice18-unmatched-{{runId}}
+Authorization: Bearer {{aToken}}
+
+### 14. Allowed CORS preflight
+# @name corsAllowed
+# Expect 204, the matching Access-Control-Allow-Origin, and permission for
+# PUT and the Authorization and Content-Type headers.
+OPTIONS {{apiUrl}}/games/{{aGameId}}
+Origin: {{allowedOrigin}}
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: authorization,content-type
+
+### 14. Unapproved CORS preflight
+# @name corsUnapproved
+# Expect 204 without Access-Control-Allow-Origin. This grants no browser access.
+OPTIONS {{apiUrl}}/games/{{aGameId}}
+Origin: {{unapprovedOrigin}}
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: authorization,content-type
+
+### 14. Allowed CORS response on an authenticated read
+# @name corsAllowedRead
+# Expect 200 and Access-Control-Allow-Origin matching allowedOrigin.
+GET {{apiUrl}}/games
+Origin: {{allowedOrigin}}
+Authorization: Bearer {{aToken}}
+
+### 14. Unapproved CORS response on an authenticated read
+# @name corsUnapprovedRead
+# Expect 200 in the HTTP client without Access-Control-Allow-Origin.
+# A browser at the unapproved origin cannot read this response.
+GET {{apiUrl}}/games
+Origin: {{unapprovedOrigin}}
+Authorization: Bearer {{aToken}}
+
+### Cleanup A's fixture
+# @name cleanupA
+# Expect 200 and "Game deleted successfully".
+DELETE {{apiUrl}}/games/{{aGameId}}
+Authorization: Bearer {{aToken}}
+
+### Cleanup B's fixture
+# @name cleanupB
+# Expect 200 and "Game deleted successfully".
+DELETE {{apiUrl}}/games/{{bGameId}}
+Authorization: Bearer {{bToken}}
+
+### Confirm A's fixture is gone
+# @name emptyA
+# Expect 200 with [].
+GET {{apiUrl}}/games
+Authorization: Bearer {{aToken}}
+
+### Confirm B's fixture is gone
+# @name emptyB
+# Expect 200 with []. Finish by deleting both test accounts as described above.
+GET {{apiUrl}}/games
+Authorization: Bearer {{bToken}}
