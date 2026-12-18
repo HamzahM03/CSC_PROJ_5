@@ -2,7 +2,6 @@ import cors from "cors";
 import express from "express";
 import "dotenv/config";
 import { requireAuth } from "./requireAuth.js";
-import { supabase } from "./supabase.js";
 import type { Request, Response, NextFunction } from "express";
 
 const app = express();
@@ -27,7 +26,7 @@ app.use(
     allowedHeaders: ["Authorization", "Content-Type"],
   })
 );
-// Game handlers use the verified identity added by requireAuth.
+// Game handlers keep explicit owner checks alongside the database RLS policies.
 app.use("/games", requireAuth);
 app.use(express.json());
 
@@ -47,7 +46,7 @@ app.get("/auth/me", requireAuth, (req, res) => {
 app.get("/games", async (req, res, next) => {
   const { platform } = req.query;
 
-  let query = supabase
+  let query = req.userDatabase!
     .from("games")
     .select(gameResponseFields)
     .eq("user_id", req.authUser!.id);
@@ -74,7 +73,7 @@ app.get("/games/:id", async (req, res, next) => {
     return;
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await req.userDatabase!
     .from("games")
     .select(gameResponseFields)
     .eq("id", id)
@@ -108,7 +107,7 @@ app.post("/games", async (req, res, next) => {
     return;
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await req.userDatabase!
     .from("games")
     // Ownership comes from the verified request identity, not from the body.
     .insert({ title, platform, completed, user_id: req.authUser!.id })
@@ -143,7 +142,7 @@ app.put("/games/:id", async (req, res, next) => {
     return;
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await req.userDatabase!
     .from("games")
     .update({ title, platform, completed })
     .eq("id", id)
@@ -172,7 +171,7 @@ app.delete("/games/:id", async (req, res, next) => {
     return;
   }
 
-  const { data, error } = await supabase
+  const { data, error } = await req.userDatabase!
     .from("games")
     .delete()
     .eq("id", id)

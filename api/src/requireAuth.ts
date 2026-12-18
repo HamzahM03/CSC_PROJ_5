@@ -1,10 +1,11 @@
 import type { RequestHandler } from "express";
 import type { User } from "@supabase/supabase-js";
-import { createAuthClient } from "./supabase.js";
+import { createAuthClient, createUserDatabase } from "./supabase.js";
 
 declare module "express-serve-static-core" {
   interface Request {
     authUser?: { id: User["id"]; email: NonNullable<User["email"]> | null };
+    userDatabase?: ReturnType<typeof createUserDatabase>;
   }
 }
 
@@ -41,7 +42,8 @@ export const requireAuth: RequestHandler = async (req, res, next) => {
       return;
     }
 
-    // Downstream handlers receive only identity returned by Supabase Auth.
+    // Expose the verified identity and a database client scoped to this token.
+    req.userDatabase = createUserDatabase(token);
     req.authUser = { id: data.user.id, email: data.user.email ?? null };
   } catch {
     res.status(503).json({ error: "Authentication service unavailable" });
