@@ -99,7 +99,7 @@ Run [`attacker-test.http`](attacker-test.http) with the VS Code REST Client exte
 
 The final verification passed backend type checking and compilation, the frontend build and lint, 44 API validation checks, and all 42 HTTP checks against the hosted Project 5 database through the local API and the Supabase Data API. Chrome verified authenticated CRUD, filtering, failed login, session restoration, logout, and account switching. Controlled browser failures exercised malformed responses, network errors, and HTTP `401` and `500`. Hosted Supabase rejected login before email confirmation. Live confirmation email delivery, confirmation-link redirects, and natural token expiration remain unverified.
 
-The frontend dependency audit flagged the locked Vite 8.3.6 development server when exposed on the network. The documented local command uses localhost. The runtime-only audit reported zero advisories. Vite 8.3.7 contains the fix. [Vite security advisory](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7)
+The frontend uses Vite 8.3.7, which fixes the development server vulnerability flagged in 8.3.6. The full frontend npm audit reported zero vulnerabilities after the update. [Vite security advisory](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7)
 
 ## Vercel deployment
 
