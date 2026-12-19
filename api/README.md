@@ -1,6 +1,6 @@
 # Game Collection API
 
-See the [project README](../README.md) for local setup, migration order, API routes, and deployment.
+The secured API is live at [https://csc436-proj5-api.vercel.app](https://csc436-proj5-api.vercel.app). The [project README](../README.md) covers local setup, migration order, and API routes. See [production configuration](../README.md#production-configuration) for the Vercel environment variables.
 
 ## Verify the Project 5 schema
 

@@ -97,7 +97,7 @@ Run [`attacker-test.http`](attacker-test.http) with the VS Code REST Client exte
 3. Send the named requests in order and compare the responses with the expected results. For denied writes, check the follow-up owner reads. A denied cross-user write through the Data API can return an empty successful response.
 4. Run the cleanup requests, delete the temporary accounts, and clear the test variables.
 
-The final verification passed backend type checking and compilation, the frontend build and lint, 44 API validation checks, and all 42 HTTP checks against the hosted Project 5 database through the local API and the Supabase Data API. Chrome verified authenticated CRUD, filtering, failed login, session restoration, logout, and account switching. Controlled browser failures exercised malformed responses, network errors, and HTTP `401` and `500`. Hosted Supabase rejected login before email confirmation. Live confirmation email delivery, confirmation-link redirects, and natural token expiration remain unverified.
+Local verification passed backend type checking and compilation and the frontend build and lint. All 44 API validation checks and all 42 attacker-test requests passed using the local API and hosted Project 5 Supabase project, including direct Data API checks. Chrome verified authenticated CRUD, filtering, failed login, session restoration, logout, and account switching. Controlled browser failures exercised malformed responses, network errors, and HTTP `401` and `500`. Hosted Supabase rejected login before email confirmation. Live confirmation email delivery, confirmation-link redirects, and natural token expiration remain unverified.
 
 The frontend uses Vite 8.3.7, which fixes the development server vulnerability flagged in 8.3.6. The full frontend npm audit reported zero vulnerabilities after the update. [Vite security advisory](https://github.com/vitejs/vite/security/advisories/GHSA-p4f5-76q4-ffq7)
 
@@ -108,16 +108,28 @@ The frontend uses Vite 8.3.7, which fixes the development server vulnerability f
 | Frontend | [https://csc436-proj5-site.vercel.app](https://csc436-proj5-site.vercel.app) |
 | API | [https://csc436-proj5-api.vercel.app](https://csc436-proj5-api.vercel.app) |
 
-These URLs are for earlier deployments. The final secured version has yet to be deployed or verified in production.
+The secured frontend and API are deployed as separate Vercel projects. Production sign-in was verified with a confirmed course test account. An independent smoke check verified that the frontend and API health endpoint return `200`, and that `GET /games` returns `401` without a token and allows the frontend origin through CORS.
 
-1. Sign in with `npx vercel login`. If these directories are not linked yet, run `npx vercel link` in each and select the corresponding Vercel project, using that directory as the project root. Use the CLI workflow for this assignment. [Vercel CLI deployment guide](https://vercel.com/docs/projects/deploy-from-cli)
-2. In the API project's **Production** environment, set `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `CORS_ORIGINS=https://csc436-proj5-site.vercel.app`. In the frontend project's **Production** environment, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_API_URL=https://csc436-proj5-api.vercel.app`. Both projects use the migrated Project 5 Supabase database.
-3. Set the Supabase Auth Site URL to the frontend URL and allow the frontend's root URL for confirmation redirects. Keep email confirmation enabled and configure custom SMTP if users outside the Supabase team need confirmation emails. [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) · [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
-4. Deploy the applications as separate projects from the repository root.
+### Production configuration
 
-   ```sh
-   (cd api && npx vercel --prod)
-   (cd site && npx vercel --prod)
-   ```
+Set these variables in the corresponding Vercel project's **Production** environment. Both projects use the same migrated Project 5 Supabase project.
 
-5. After deployment, verify health, login, CRUD, and owner isolation on the production URLs.
+| Project | Variable | Production setting |
+| --- | --- | --- |
+| API | `SUPABASE_URL` | Project 5 Supabase URL |
+| API | `SUPABASE_PUBLISHABLE_KEY` | Project 5 publishable key |
+| API | `CORS_ORIGINS` | `https://csc436-proj5-site.vercel.app` |
+| Frontend | `VITE_SUPABASE_URL` | Project 5 Supabase URL |
+| Frontend | `VITE_SUPABASE_PUBLISHABLE_KEY` | Project 5 publishable key |
+| Frontend | `VITE_API_URL` | `https://csc436-proj5-api.vercel.app` |
+
+Use the frontend URL as the Supabase Auth Site URL and allow the frontend's root URL for confirmation redirects. Keep email confirmation enabled and configure custom SMTP if users outside the Supabase team need confirmation emails. [Supabase redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls) · [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+
+### Deploy with the Vercel CLI
+
+Sign in with `npx vercel login`. For an unlinked checkout, run `npx vercel link` in each application directory and select its Vercel project. From the repository root, deploy each application separately with the following commands. [Vercel CLI deployment guide](https://vercel.com/docs/projects/deploy-from-cli)
+
+```sh
+(cd api && npx vercel --prod)
+(cd site && npx vercel --prod)
+```
